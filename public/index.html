@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comprimir PDF - Texto Intacto</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; color: #333; }
+        .header { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); padding: 1rem 0; box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1); }
+        .nav { max-width: 1200px; margin: 0 auto; padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; }
+        .logo { font-size: 1.5rem; font-weight: 700; color: #667eea; display: flex; align-items: center; gap: 0.5rem; }
+        .logo::before { content: "📄"; font-size: 1.8rem; }
+        .container { max-width: 800px; margin: 0 auto; padding: 2rem; }
+        .main-title { text-align: center; color: white; margin-bottom: 1rem; }
+        .main-title h1 { font-size: 3rem; font-weight: 700; margin-bottom: 0.5rem; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
+        .main-title p { font-size: 1.2rem; opacity: 0.9; text-shadow: 0 1px 5px rgba(0, 0, 0, 0.3); }
+        .upload-section { background: white; border-radius: 20px; padding: 3rem; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1); margin: 2rem 0; }
+        .upload-zone { border: 3px dashed #e0e0e0; border-radius: 15px; padding: 3rem 2rem; text-align: center; cursor: pointer; transition: all 0.3s ease; background: #fafafa; }
+        .upload-zone:hover { border-color: #667eea; background: #f8f9ff; transform: translateY(-2px); }
+        .upload-zone.dragover { border-color: #667eea; background: #f0f4ff; transform: scale(1.02); }
+        .upload-icon { font-size: 4rem; color: #667eea; margin-bottom: 1rem; display: block; }
+        .upload-text h3 { color: #333; margin-bottom: 0.5rem; font-size: 1.3rem; }
+        .upload-text p { color: #666; font-size: 0.95rem; }
+        .file-input { display: none; }
+        .select-button { background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; padding: 0.8rem 2rem; border-radius: 25px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 1rem; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3); }
+        .select-button:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4); }
+        .processing-section { display: none; background: white; border-radius: 20px; padding: 2rem; margin: 2rem 0; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1); }
+        .file-preview { display: flex; align-items: center; gap: 1rem; padding: 1rem; background: #f8f9ff; border-radius: 10px; margin-bottom: 1.5rem; }
+        .file-icon { width: 50px; height: 50px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem; font-weight: bold; }
+        .file-info h4 { color: #333; margin-bottom: 0.25rem; }
+        .file-info p { color: #666; font-size: 0.9rem; }
+        .compression-options { margin-bottom: 2rem; }
+        .compression-options h3 { color: #333; margin-bottom: 1rem; font-size: 1.2rem; }
+        .options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+        .option-card { border: 2px solid #e0e0e0; border-radius: 10px; padding: 1.5rem; cursor: pointer; transition: all 0.3s ease; text-align: center; }
+        .option-card:hover { border-color: #667eea; transform: translateY(-2px); }
+        .option-card.selected { border-color: #667eea; background: #f8f9ff; }
+        .option-card h4 { color: #333; margin-bottom: 0.5rem; }
+        .option-card p { color: #666; font-size: 0.9rem; }
+        .compress-button { background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; padding: 1rem 2rem; border-radius: 25px; font-size: 1.1rem; font-weight: 600; cursor: pointer; width: 100%; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3); }
+        .compress-button:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4); }
+        .compress-button:disabled { background: #ccc; cursor: not-allowed; transform: none; box-shadow: none; }
+        #statusText { text-align: center; color: #666; margin-top: 1rem; height: 1.2em; font-size: 0.9rem; }
+        .progress-bar { width: 100%; height: 6px; background: #e0e0e0; border-radius: 3px; overflow: hidden; margin: 1rem 0; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); border-radius: 3px; transition: width 0.3s ease; width: 0%; }
+        .result-section { display: none; background: white; border-radius: 20px; padding: 2rem; margin: 2rem 0; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1); text-align: center; }
+        .success-icon { font-size: 4rem; color: #4ade80; margin-bottom: 1rem; }
+        .compression-stats { display: flex; justify-content: space-around; margin: 2rem 0; padding: 1rem; background: #f8f9ff; border-radius: 10px; }
+        .stat { text-align: center; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; color: #667eea; display: block; }
+        .stat-label { color: #666; font-size: 0.9rem; }
+        .download-button { background: linear-gradient(135deg, #4ade80, #22c55e); color: white; border: none; padding: 1rem 2rem; border-radius: 25px; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(34, 197, 94, 0.3); margin-right: 1rem; }
+        .download-button:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(34, 197, 94, 0.4); }
+        .new-file-button { background: transparent; color: #667eea; border: 2px solid #667eea; padding: 1rem 2rem; border-radius: 25px; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: all 0.3s ease; }
+        .new-file-button:hover { background: #667eea; color: white; }
+    </style>
+</head>
+<body>
+    <header class="header"><nav class="nav"><div class="logo">PDF Compressor</div></nav></header>
+    <div class="container">
+        <div class="main-title"><h1>Comprimir PDF</h1><p>Reduce el tamaño manteniendo texto legible</p></div>
+        <div class="upload-section" id="uploadSection">
+            <div class="upload-zone" id="uploadZone">
+                <span class="upload-icon">📁</span>
+                <div class="upload-text"><h3>Selecciona un archivo PDF</h3><p>o arrastra y suelta el archivo aquí</p></div>
+                <button class="select-button" onclick="document.getElementById('fileInput').click()">Seleccionar archivo</button>
+                <input type="file" id="fileInput" class="file-input" accept=".pdf">
+            </div>
+        </div>
+        <div class="processing-section" id="processingSection">
+            <div id="fileList"></div>
+            <div class="compression-options">
+                <h3>Nivel de compresión</h3>
+                <div class="options-grid">
+                    <div class="option-card selected" data-level="ebook"><h4>📖 Compresión ligera</h4><p>Buena calidad, ideal para lectura.</p></div>
+                    <div class="option-card" data-level="screen"><h4>📱 Compresión media</h4><p>Para pantalla. Ideal para compartir.</p></div>
+                    <div class="option-card" data-level="prepress"><h4>🖨️ Compresión máxima</h4><p>Para impresión. Máxima reducción.</p></div>
+                </div>
+            </div>
+            <button class="compress-button" id="compressButton">Comprimir PDF</button>
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            <p id="statusText"></p>
+        </div>
+        <div class="result-section" id="resultSection">
+            <span class="success-icon">✅</span><h2>¡Compresión completada!</h2><p>Tu archivo PDF ha sido comprimido exitosamente.</p>
+            <div class="compression-stats" id="compressionStats">
+                <div class="stat"><span class="stat-value" id="originalSize">0 MB</span><span class="stat-label">Tamaño original</span></div>
+                <div class="stat"><span class="stat-value" id="compressedSize">0 MB</span><span class="stat-label">Tamaño comprimido</span></div>
+                <div class="stat"><span class="stat-value" id="compressionRatio">0%</span><span class="stat-label">Reducción</span></div>
+            </div>
+            <div>
+                <button class="download-button" id="downloadButton">📥 Descargar PDF comprimido</button>
+                <button class="new-file-button" onclick="resetTool()">🔄 Comprimir otro archivo</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        let compressionLevel = 'ebook';
+        let compressedBlob = null;
+
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadSection = document.getElementById('uploadSection');
+        const processingSection = document.getElementById('processingSection');
+        const resultSection = document.getElementById('resultSection');
+        const fileList = document.getElementById('fileList');
+        const compressButton = document.getElementById('compressButton');
+        const progressFill = document.getElementById('progressFill');
+        const statusText = document.getElementById('statusText');
+        const downloadButton = document.getElementById('downloadButton');
+
+        uploadZone.addEventListener('click', () => fileInput.click());
+        uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+        uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+        uploadZone.addEventListener('drop', handleDrop);
+        fileInput.addEventListener('change', handleFileSelect);
+        compressButton.addEventListener('click', startCompression);
+        downloadButton.addEventListener('click', downloadCompressed);
+
+        document.querySelectorAll('.option-card').forEach(card => {
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                compressionLevel = card.dataset.level;
+            });
+        });
+
+        function handleDrop(e) {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length && e.dataTransfer.files[0].type === 'application/pdf') {
+                processFile(e.dataTransfer.files[0]);
+            } else { alert('Por favor, selecciona un archivo PDF.'); }
+        }
+
+        function handleFileSelect(e) { if (e.target.files.length) processFile(e.target.files[0]); }
+        function processFile(file) { selectedFile = file; displayFile(file); showProcessingSection(); }
+        function displayFile(file) {
+            fileList.innerHTML = `<div class="file-preview"><div class="file-icon">PDF</div><div class="file-info"><h4>${file.name}</h4><p>${formatFileSize(file.size)}</p></div></div>`;
+        }
+        function showProcessingSection() { uploadSection.style.display = 'none'; processingSection.style.display = 'block'; resultSection.style.display = 'none'; }
+        function showResultSection() { processingSection.style.display = 'none'; resultSection.style.display = 'block'; }
+
+        async function startCompression() {
+            if (!selectedFile) return;
+            compressButton.disabled = true;
+            compressButton.textContent = 'Comprimiendo...';
+            progressFill.style.width = '0%';
+            statusText.textContent = 'Subiendo archivo...';
+
+            const formData = new FormData();
+            formData.append('pdf', selectedFile);
+            formData.append('level', compressionLevel);
+
+            try {
+                const response = await fetch('/compress', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const blob = await response.blob();
+                    compressedBlob = blob;
+
+                    const originalSize = selectedFile.size;
+                    const compressedSize = blob.size;
+                    const reduction = Math.round((1 - compressedSize / originalSize) * 100);
+
+                    document.getElementById('originalSize').textContent = formatFileSize(originalSize);
+                    document.getElementById('compressedSize').textContent = formatFileSize(compressedSize);
+                    document.getElementById('compressionRatio').textContent = `${Math.max(reduction, 0)}%`;
+
+                    progressFill.style.width = '100%';
+                    showResultSection();
+                } else {
+                    throw new Error('Error al comprimir el PDF');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al comprimir el PDF: ' + error.message);
+                resetTool();
+            }
+        }
+
+        function downloadCompressed() {
+            if (!compressedBlob) return;
+            const url = URL.createObjectURL(compressedBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = selectedFile.name.replace(/\.pdf$/i, '_comprimido.pdf');
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function resetTool() {
+            selectedFile = null;
+            compressedBlob = null;
+            compressionLevel = 'ebook';
+            uploadSection.style.display = 'block';
+            processingSection.style.display = 'none';
+            resultSection.style.display = 'none';
+            fileInput.value = '';
+            fileList.innerHTML = '';
+            compressButton.disabled = false;
+            compressButton.textContent = 'Comprimir PDF';
+            progressFill.style.width = '0%';
+            statusText.textContent = '';
+            document.querySelectorAll('.option-card').forEach(card => card.classList.remove('selected'));
+            document.querySelector('[data-level="ebook"]').classList.add('selected');
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
+        }
+    </script>
+</body>
+</html>
